@@ -8,13 +8,13 @@ interface Tilt3DProps {
   glare?: boolean;
 }
 
-export default function Tilt3D({ children, className, style, intensity = 10, glare = true }: Tilt3DProps) {
+export default function Tilt3D({ children, className, style, intensity = 6, glare = true }: Tilt3DProps) {
   const ref = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLDivElement>(null);
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rect = el.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;

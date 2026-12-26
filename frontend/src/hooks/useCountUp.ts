@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function useCountUp(target: number, duration = 1400): [number, (el: Element | null) => void] {
+export function useCountUp(target: number, duration = 800): [number, (el: Element | null) => void] {
   const [count, setCount] = useState(0);
   const [inView, setInView] = useState(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -25,6 +25,11 @@ export function useCountUp(target: number, duration = 1400): [number, (el: Eleme
     }
     hasRun.current = true;
     startTimeRef.current = null;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCount(target);
+      return;
+    }
 
     const tick = (ts: number) => {
       if (!startTimeRef.current) startTimeRef.current = ts;

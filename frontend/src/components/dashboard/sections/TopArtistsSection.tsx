@@ -23,7 +23,7 @@ export default function TopArtistsSection({ artists, loading }: { artists: TopAr
               : artists.map((a, i) => (
                 <Tilt3D
                   key={a.id}
-                  intensity={8}
+                  intensity={5}
                   style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20, borderRadius: 14, padding: "8px 12px", background: "rgba(255,255,255,0.02)" }}
                 >
                   <motion.div
