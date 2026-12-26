@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { motion } from "framer-motion";
+import Heart from "@/components/ui/Heart";
 import { AnimatedNumber, Glow, Note, Num, P, PanelReveal, Stars } from "./shared";
 import type { QuickStats } from "@/types/history";
 
@@ -22,7 +23,7 @@ export default function FavoriteSongSection({ stats, loading, placeholderRef }: 
         {/* Columna izquierda: título + contador */}
         <div style={{ position: "relative", zIndex: 2, flex: "0 0 28%", paddingRight: 32 }}>
           <h2 style={{ fontFamily: "DM Sans, sans-serif", fontSize: "clamp(2.2rem,4vw,3.5rem)", fontWeight: 900, color: "#fff", lineHeight: 1.05, marginBottom: 4 }}>Tu canción</h2>
-          <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: "clamp(1.8rem,3.2vw,2.8rem)", fontWeight: 900, color: "#1DB954", marginBottom: 28 }}>favorita</p>
+          <p style={{ fontFamily: "DM Sans, sans-serif", fontSize: "clamp(1.8rem,3.2vw,2.8rem)", fontWeight: 900, color: "#1DB954", marginBottom: 28 }}>favorita<Heart /></p>
           {!loading && topTrack && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
