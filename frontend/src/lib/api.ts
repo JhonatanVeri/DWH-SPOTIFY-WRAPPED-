@@ -125,16 +125,16 @@ export const endpoints = {
     me: () => api.get<UserProfile>("/v1/profile/me"),
   },
   artists: {
-    top: () => api.get<TopArtistsResponse>("/v1/artists/top"),
+    top: (year: number) => api.get<TopArtistsResponse>("/v1/artists/top", { year }),
   },
   tracks: {
-    top: () => api.get<TopTracksResponse>("/v1/tracks/top"),
+    top: (year: number) => api.get<TopTracksResponse>("/v1/tracks/top", { year }),
   },
   history: {
     peakHour: () => api.get<PeakHour>("/v1/history/peak-hour"),
-    genres: () => api.get<GenresResponse>("/v1/history/genres"),
-    quickStats: () => api.get<QuickStats>("/v1/history/stats"),
-    wrapped: () => api.get<WrappedSummary>("/v1/history/wrapped"),
+    genres: (year: number) => api.get<GenresResponse>("/v1/history/genres", { year }),
+    quickStats: (year: number) => api.get<QuickStats>("/v1/history/stats", { year }),
+    wrapped: (year: number) => api.get<WrappedSummary>("/v1/history/wrapped", { year }),
   },
   etl: {
     status: () => api.get<EtlStatusResponse>("/v1/etl/status"),

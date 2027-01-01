@@ -1,7 +1,7 @@
 import Tilt3D from "@/components/ui/Tilt3D";
 import { AnimatedNumber, Glow, Note, Num, P, PanelReveal, Stars } from "./shared";
 
-export default function ExplorerSection({ totalArtists, totalPlays, loading }: { totalArtists: number; totalPlays: number; loading: boolean }) {
+export default function ExplorerSection({ year, totalArtists, totalPlays, loading }: { year: number; totalArtists: number; totalPlays: number; loading: boolean }) {
   return (
     <PanelReveal delay={0.05}>
       <div style={{ ...P, background: "linear-gradient(135deg,#0a0a0a 0%,#0f0a1a 50%,#0a0f1a 100%)", border: "1px solid rgba(255,255,255,0.07)" }}>
@@ -23,7 +23,7 @@ export default function ExplorerSection({ totalArtists, totalPlays, loading }: {
           <Tilt3D intensity={5} style={{ display: "inline-flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: "14px 24px", cursor: "default" }}>
             <span style={{ fontSize: 20 }}>🎵</span>
             <span style={{ fontSize: 14, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>
-              {loading ? "..." : <><AnimatedNumber value={totalPlays} /> reproducciones</>}<br />en tu historial
+              {loading ? "..." : <><AnimatedNumber value={totalPlays} /> reproducciones</>}<br />en {year}
             </span>
           </Tilt3D>
         </div>

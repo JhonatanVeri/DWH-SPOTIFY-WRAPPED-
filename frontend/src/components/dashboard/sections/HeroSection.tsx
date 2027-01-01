@@ -1,9 +1,7 @@
 import { motion } from "framer-motion";
 import { Glow, Note, Num, P, PanelReveal, Stars } from "./shared";
 
-export default function HeroSection() {
-  const year = new Date().getFullYear();
-
+export default function HeroSection({ year }: { year: number }) {
   return (
     <PanelReveal>
       <div style={{ ...P, background: "linear-gradient(135deg,#060d06 0%,#0a1a0a 40%,#0e1628 100%)", border: "1px solid rgba(29,185,84,0.25)" }}>

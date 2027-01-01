@@ -2,7 +2,8 @@
  * PeakHourCard.tsx — Gráfico de área con distribución de reproducciones por hora.
  *
  * Componente autónomo: gestiona sus propias llamadas a API con selector de período.
- * Períodos disponibles: Día (1d), Semana (7d), Mes (30d), Todo.
+ * Períodos disponibles: Día (1d), Semana (7d), Mes (30d), Año. En un año ya
+ * terminado, los tres primeros se cuentan hacia atrás desde su último día.
  *
  * El gráfico usa Recharts AreaChart con gradiente verde Spotify.
  * Una ReferenceLine vertical marca la hora pico.
@@ -18,7 +19,7 @@ import { getToken } from "@/lib/auth";
 import { API_URL } from "@/lib/api";
 import { formatHour, toLocalHour } from "@/lib/time";
 
-type Period = "day" | "week" | "month" | "all";
+type Period = "day" | "week" | "month" | "year";
 
 interface HourPoint { hour: number; play_count: number; label: string; }
 interface PeakHour { hour: number; play_count: number; label: string; }
@@ -27,7 +28,7 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "day",   label: "Día"    },
   { key: "week",  label: "Semana" },
   { key: "month", label: "Mes"    },
-  { key: "all",   label: "Todo"   },
+  { key: "year",  label: "Año"    },
 ];
 
 // Patrones de altura para las barras musicales (igual que el 404)
@@ -88,8 +89,8 @@ const CustomTooltip = ({ active, payload }: any) => {
   );
 };
 
-export default function PeakHourCard() {
-  const [period, setPeriod] = useState<Period>("all");
+export default function PeakHourCard({ year }: { year: number }) {
+  const [period, setPeriod] = useState<Period>("year");
   const [peak, setPeak] = useState<PeakHour | null>(null);
   const [hours, setHours] = useState<HourPoint[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +103,7 @@ export default function PeakHourCard() {
       setError(null);
       try {
         const token = getToken();
-        const qs = period !== "all" ? `?period=${period}` : "";
+        const qs = period !== "year" ? `?year=${year}&period=${period}` : `?year=${year}`;
         const headers = { Authorization: `Bearer ${token}` };
         const [peakRes, distRes] = await Promise.all([
           fetch(`${API_URL}/v1/history/peak-hour${qs}`, { headers }),
@@ -131,7 +132,7 @@ export default function PeakHourCard() {
     };
     fetchData();
     return () => { cancelled = true; };
-  }, [period]);
+  }, [period, year]);
 
   const peakHour = peak?.hour ?? null;
 

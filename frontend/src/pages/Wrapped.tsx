@@ -1,14 +1,16 @@
 /**
- * Wrapped.tsx — Resumen del historial: minutos, artista y canción favoritos y hora pico.
+ * Wrapped.tsx — Resumen de un año: minutos, artista y canción favoritos y hora pico.
  * Datos de GET /v1/history/wrapped. La hora pico llega en UTC y se muestra en hora local.
  */
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import AppLayout from "@/components/layout/AppLayout";
+import YearSelector from "@/components/dashboard/YearSelector";
 import EmptyState from "@/components/ui/EmptyState";
 import { useApi } from "@/hooks/useApi";
 import { endpoints } from "@/lib/api";
+import { currentYear } from "@/lib/years";
 import { formatHour, toLocalHour } from "@/lib/time";
 import type { WrappedSummary } from "@/types/history";
 
@@ -37,14 +39,26 @@ function Cover({ src, alt, round }: { src: string | null; alt: string; round?: b
 }
 
 export default function Wrapped() {
-  const { data, loading, error } = useApi<WrappedSummary>(endpoints.history.wrapped);
+  const [year, setYear] = useState(currentYear);
 
   return (
     <AppLayout>
+      <YearSelector year={year} onChange={setYear} />
+      {/* La key vuelve a montar el contenido para que cada año cargue sus propios datos. */}
+      <WrappedContent key={year} year={year} />
+    </AppLayout>
+  );
+}
+
+function WrappedContent({ year }: { year: number }) {
+  const { data, loading, error } = useApi<WrappedSummary>(() => endpoints.history.wrapped(year));
+
+  return (
+    <>
       <header className="mb-6 flex items-center justify-between gap-4">
         <div>
           <h1 className="text-4xl md:text-6xl font-black text-white">
-            Tu <span className="text-[#1DB954]">Wrapped</span>
+            Tu <span className="text-[#1DB954]">Wrapped</span> {year}
           </h1>
           {data?.first_play && data.last_play && (
             <p className="text-white/60 mt-2">
@@ -60,7 +74,7 @@ export default function Wrapped() {
       {loading && <p className="text-white/60">Cargando tu resumen...</p>}
       {!loading && error && <p className="text-red-400">No se pudo cargar el resumen. Intenta de nuevo.</p>}
       {!loading && !error && data && data.total_plays === 0 && (
-        <EmptyState title="Aún no hay datos" description="Sincroniza tu historial desde la página ETL." showEtlLink />
+        <EmptyState title={`Aún no hay reproducciones de ${year}`} description="Sincroniza tu historial desde la página ETL." showEtlLink />
       )}
 
       {!loading && data && data.total_plays > 0 && (
@@ -109,6 +123,6 @@ export default function Wrapped() {
           )}
         </div>
       )}
-    </AppLayout>
+    </>
   );
 }
