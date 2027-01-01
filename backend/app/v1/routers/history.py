@@ -18,6 +18,7 @@ from app.core.database import get_db
 from app.models.models import DimUsers, DimArtists, DimTracks, FactListeningHistory
 from app.v1.schemas.history import HistoryResponse, HistoryItemResponse
 from app.v1.services.auth_service import AuthService
+from app.v1.services.year_filter import MAX_YEAR, MIN_YEAR, year_bounds, year_conditions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/history", tags=["history"])
@@ -83,6 +84,7 @@ def get_recently_played(
 
 @router.get("/stats")
 def get_history_stats(
+    year: Optional[int] = Query(None, ge=MIN_YEAR, le=MAX_YEAR),
     current_user: DimUsers = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -90,6 +92,7 @@ def get_history_stats(
     Estadísticas rápidas del historial del usuario desde el DWH.
 
     Args:
+        year (int | None): Año calendario (hora de Colombia); sin él usa todo el historial.
         current_user (DimUsers): Usuario autenticado via JWT.
         db (Session): Sesión de SQLAlchemy.
 
@@ -98,19 +101,21 @@ def get_history_stats(
               last_sync (ISO 8601), etl_status, top_track, top_track_artist y top_track_plays.
     """
     logger.info(f"Obteniendo stats para {current_user.spotify_id}")
+    in_year = year_conditions(year)
 
-    total_tracks = db.query(func.count(func.distinct(FactListeningHistory.track_id))).filter_by(
-        user_id=current_user.user_id
+    total_tracks = db.query(func.count(func.distinct(FactListeningHistory.track_id))).filter(
+        FactListeningHistory.user_id == current_user.user_id, *in_year
     ).scalar() or 0
 
-    total_artists = db.query(func.count(func.distinct(FactListeningHistory.artist_id))).filter_by(
-        user_id=current_user.user_id
+    total_artists = db.query(func.count(func.distinct(FactListeningHistory.artist_id))).filter(
+        FactListeningHistory.user_id == current_user.user_id, *in_year
     ).scalar() or 0
 
-    total_plays = db.query(func.count(FactListeningHistory.id)).filter_by(
-        user_id=current_user.user_id
+    total_plays = db.query(func.count(FactListeningHistory.id)).filter(
+        FactListeningHistory.user_id == current_user.user_id, *in_year
     ).scalar() or 0
 
+    # El estado de sincronización es global: no depende del año consultado.
     last_play = db.query(func.max(FactListeningHistory.played_at)).filter_by(
         user_id=current_user.user_id
     ).scalar()
@@ -129,7 +134,7 @@ def get_history_stats(
     ).join(
         DimArtists, FactListeningHistory.artist_id == DimArtists.artist_id
     ).filter(
-        FactListeningHistory.user_id == current_user.user_id
+        FactListeningHistory.user_id == current_user.user_id, *in_year
     ).group_by(
         FactListeningHistory.track_id, DimTracks.name, DimArtists.name,
         DimTracks.album_image_url, DimTracks.spotify_id,
@@ -141,6 +146,7 @@ def get_history_stats(
         FactListeningHistory, FactListeningHistory.track_id == DimTracks.track_id
     ).filter(
         FactListeningHistory.user_id == current_user.user_id,
+        *in_year,
         DimTracks.duration_ms.isnot(None)
     ).scalar() or 0
 
@@ -152,7 +158,7 @@ def get_history_stats(
         "total_plays": total_plays,
         "total_minutes": total_minutes,
         "last_sync": last_play.isoformat() + "+00:00" if last_play else None,
-        "etl_status": "success" if total_tracks > 0 else "idle",
+        "etl_status": "success" if last_play else "idle",
         "top_track": top_track_row[0] if top_track_row else None,
         "top_track_artist": top_track_row[1] if top_track_row else None,
         "top_track_plays": top_track_row[2] if top_track_row else 0,
@@ -165,6 +171,7 @@ def get_history_stats(
 
 @router.get("/genres")
 def get_top_genres(
+    year: Optional[int] = Query(None, ge=MIN_YEAR, le=MAX_YEAR),
     current_user: DimUsers = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -172,6 +179,7 @@ def get_top_genres(
     Calcula los top 10 géneros musicales del usuario contando apariciones en el historial.
 
     Args:
+        year (int | None): Año calendario (hora de Colombia); sin él usa todo el historial.
         current_user (DimUsers): Usuario autenticado via JWT.
         db (Session): Sesión de SQLAlchemy.
 
@@ -179,9 +187,10 @@ def get_top_genres(
         dict: { genres: [{genre, count, percentage}], total_plays } con hasta 10 géneros ordenados por frecuencia.
     """
     logger.info(f"Obteniendo generos para {current_user.spotify_id}")
+    in_year = year_conditions(year)
 
-    total_plays = db.query(func.count(FactListeningHistory.id)).filter_by(
-        user_id=current_user.user_id
+    total_plays = db.query(func.count(FactListeningHistory.id)).filter(
+        FactListeningHistory.user_id == current_user.user_id, *in_year
     ).scalar() or 0
 
     rows = db.query(DimArtists.genres).join(
@@ -189,6 +198,7 @@ def get_top_genres(
         FactListeningHistory.artist_id == DimArtists.artist_id
     ).filter(
         FactListeningHistory.user_id == current_user.user_id,
+        *in_year,
         DimArtists.genres.isnot(None)
     ).all()
 
@@ -213,33 +223,38 @@ def get_top_genres(
     return {"genres": genres_list, "total_plays": total_plays}
 
 
-def _period_cutoff(period: Optional[str]) -> Optional[datetime]:
+def _period_cutoff(period: Optional[str], year: Optional[int] = None) -> Optional[datetime]:
+    """Inicio del período, contado hacia atrás desde ahora o desde el cierre del año si ya terminó."""
+    now = datetime.utcnow()
+    end = min(now, year_bounds(year)[1]) if year else now
     if period == "day":
-        return datetime.utcnow() - timedelta(days=1)
+        return end - timedelta(days=1)
     if period == "week":
-        return datetime.utcnow() - timedelta(weeks=1)
+        return end - timedelta(weeks=1)
     if period == "month":
-        return datetime.utcnow() - timedelta(days=30)
+        return end - timedelta(days=30)
     return None
 
 
 @router.get("/peak-hour")
 def get_peak_hour(
     period: Optional[str] = Query(None, pattern="^(day|week|month)$"),
+    year: Optional[int] = Query(None, ge=MIN_YEAR, le=MAX_YEAR),
     current_user: DimUsers = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    logger.info(f"Obteniendo peak-hour para {current_user.spotify_id} period={period}")
+    logger.info(f"Obteniendo peak-hour para {current_user.spotify_id} period={period} year={year}")
 
     q = db.query(
         FactListeningHistory.hour_of_day,
         func.count(FactListeningHistory.id).label("play_count")
     ).filter(
         FactListeningHistory.user_id == current_user.user_id,
-        FactListeningHistory.hour_of_day.isnot(None)
+        FactListeningHistory.hour_of_day.isnot(None),
+        *year_conditions(year)
     )
 
-    cutoff = _period_cutoff(period)
+    cutoff = _period_cutoff(period, year)
     if cutoff:
         q = q.filter(FactListeningHistory.played_at >= cutoff)
 
@@ -259,6 +274,7 @@ def get_peak_hour(
 @router.get("/peak-hour/distribution")
 def get_hour_distribution(
     period: Optional[str] = Query(None, pattern="^(day|week|month)$"),
+    year: Optional[int] = Query(None, ge=MIN_YEAR, le=MAX_YEAR),
     current_user: DimUsers = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -267,10 +283,11 @@ def get_hour_distribution(
         func.count(FactListeningHistory.id).label("play_count")
     ).filter(
         FactListeningHistory.user_id == current_user.user_id,
-        FactListeningHistory.hour_of_day.isnot(None)
+        FactListeningHistory.hour_of_day.isnot(None),
+        *year_conditions(year)
     )
 
-    cutoff = _period_cutoff(period)
+    cutoff = _period_cutoff(period, year)
     if cutoff:
         q = q.filter(FactListeningHistory.played_at >= cutoff)
 
@@ -286,6 +303,7 @@ def get_hour_distribution(
 
 @router.get("/wrapped")
 def get_wrapped(
+    year: Optional[int] = Query(None, ge=MIN_YEAR, le=MAX_YEAR),
     current_user: DimUsers = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -294,8 +312,10 @@ def get_wrapped(
 
     Los minutos son una estimación: se suma la duración completa de cada canción
     reproducida. peak_hour va en UTC; el frontend lo convierte a hora local.
+    Con `year` solo cuenta ese año calendario (hora de Colombia).
     """
     uid = current_user.user_id
+    in_year = year_conditions(year)
 
     totals = db.query(
         func.count(FactListeningHistory.id),
@@ -304,7 +324,7 @@ def get_wrapped(
         func.max(FactListeningHistory.played_at),
     ).join(
         DimTracks, FactListeningHistory.track_id == DimTracks.track_id
-    ).filter(FactListeningHistory.user_id == uid).first()
+    ).filter(FactListeningHistory.user_id == uid, *in_year).first()
     total_plays, total_ms, first_play, last_play = totals or (0, 0, None, None)
 
     artist = db.query(
@@ -317,7 +337,7 @@ def get_wrapped(
         DimArtists, FactListeningHistory.artist_id == DimArtists.artist_id
     ).join(
         DimTracks, FactListeningHistory.track_id == DimTracks.track_id
-    ).filter(FactListeningHistory.user_id == uid).group_by(
+    ).filter(FactListeningHistory.user_id == uid, *in_year).group_by(
         FactListeningHistory.artist_id, DimArtists.name, DimArtists.image_url,
     ).order_by(desc("play_count"), DimArtists.name).first()
 
@@ -331,7 +351,7 @@ def get_wrapped(
         DimTracks, FactListeningHistory.track_id == DimTracks.track_id
     ).join(
         DimArtists, FactListeningHistory.artist_id == DimArtists.artist_id
-    ).filter(FactListeningHistory.user_id == uid).group_by(
+    ).filter(FactListeningHistory.user_id == uid, *in_year).group_by(
         FactListeningHistory.track_id, DimTracks.name, DimArtists.name, DimTracks.album_image_url,
     ).order_by(desc("play_count"), DimTracks.name).first()
 
@@ -340,6 +360,7 @@ def get_wrapped(
         func.count(FactListeningHistory.id).label("play_count"),
     ).filter(
         FactListeningHistory.user_id == uid,
+        *in_year,
         FactListeningHistory.hour_of_day.isnot(None),
     ).group_by(FactListeningHistory.hour_of_day).order_by(
         desc("play_count"), FactListeningHistory.hour_of_day

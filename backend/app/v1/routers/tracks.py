@@ -7,7 +7,8 @@ description: Router de canciones del DWH. Expone GET /v1/tracks/top con los top 
              del usuario ordenados por reproducciones en fact_listening_history. Requiere JWT.
 """
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
@@ -15,6 +16,7 @@ from app.core.database import get_db
 from app.models.models import DimUsers, DimArtists, DimTracks, FactListeningHistory
 from app.v1.schemas.tracks import TracksResponse, TrackResponse
 from app.v1.services.auth_service import AuthService
+from app.v1.services.year_filter import MAX_YEAR, MIN_YEAR, year_conditions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tracks", tags=["tracks"])
@@ -53,6 +55,7 @@ async def get_current_user(
 
 @router.get("/top", response_model=TracksResponse)
 def get_top_tracks(
+    year: Optional[int] = Query(None, ge=MIN_YEAR, le=MAX_YEAR),
     current_user: DimUsers = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -64,6 +67,7 @@ def get_top_tracks(
     2. Si no hay historial, devuelve canciones de dim_tracks ordenadas por popularidad.
 
     Args:
+        year (int | None): Año calendario (hora de Colombia); sin él usa todo el historial.
         current_user (DimUsers): Usuario autenticado via JWT (inyectado por get_current_user).
         db (Session): Sesión de SQLAlchemy.
 
@@ -83,7 +87,8 @@ def get_top_tracks(
         DimArtists,
         DimArtists.artist_id == DimTracks.artist_id
     ).filter(
-        FactListeningHistory.user_id == current_user.user_id
+        FactListeningHistory.user_id == current_user.user_id,
+        *year_conditions(year)
     ).group_by(
         DimTracks.track_id, DimArtists.name
     ).order_by(
