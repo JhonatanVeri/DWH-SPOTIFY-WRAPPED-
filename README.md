@@ -136,6 +136,7 @@ pytest tests/
 2. **ETL** (`/etl`): "Sincronizar Ahora", estado del DWH e historial con el origen de cada ejecución (Manual o Programada).
 3. **Dashboard:** indicadores, top de artistas y canciones, géneros, minutos, canción favorita, actividad por hora (hora local) y buscador.
 4. **Wrapped** (`/wrapped`): minutos, artista y canción favoritos y hora pico.
+   En Dashboard y Wrapped, los botones **2026** y **2027** muestran cada año por separado; los años siguientes aparecen solos. El buscador usa todo el historial.
 5. **Perfil:** datos de la cuenta Spotify.
 
 ---
@@ -163,6 +164,8 @@ pytest tests/
 | POST | `/etl/backfill-artists` | JWT | Completa datos faltantes de artistas |
 | POST | `/etl/backfill-tracks` | JWT | Completa datos faltantes de canciones |
 | GET | `/search` | JWT | Busca artistas y canciones del propio historial |
+
+`/artists/top`, `/tracks/top` y `/history/{stats,genres,peak-hour,peak-hour/distribution,wrapped}` aceptan `?year=2026`: año calendario en hora de Colombia (UTC-5). Sin `year` usan todo el historial.
 
 ---
 
